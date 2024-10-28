@@ -27,3 +27,7 @@ store.subscribe(() => {
 
 store.dispatch(speakActionCreator("Robin"));
 store.dispatch(speakActionCreator("watson"));
+store.dispatch({
+  type: "SPEAK",
+  text: "ricky",
+});
