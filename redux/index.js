@@ -34,66 +34,85 @@
 
 //multiple state----------------------------------------------------------------------------
 
-// Importing Redux
-const legacy_createStore = Redux.legacy_createStore;
-const combineReducers = Redux.combineReducers;
 
-// Action Creator for speak
-const speakActionCreator = (text) => {
-  return {
-    type: "SPEAK",
-    text: text,
-  };
+const { legacy_createStore, combineReducers, applyMiddleware } = Redux;
+const thunk = ReduxThunk.default;
+
+// Middleware for logging actions
+const loggerMiddleware = (store) => (next) => (action) => {
+  console.group(action.type);
+  console.log("Previous State:", store.getState());
+  console.log("Action:", action);
+  const result = next(action);
+  console.log("Next State:", store.getState());
+  console.groupEnd();
+  return result;
+};
+
+
+const speakActionCreator = (text) => (dispatch, getState) => {
+  console.log("speakActionCreator middleware call");
+  dispatch({ type: "SPEAK", text });
 };
 
 // Reducer for speak state
 const speakReducer = (state = { text: "" }, action) => {
-  console.log("speakReducer");
-
   switch (action.type) {
     case "SPEAK":
-      return {
-        text: action.text,
-      };
+      return { text: action.text };
     default:
       return state;
   }
 };
 
-// Action Creator for count
-const incrementActionCreator = (value) => {
-  return {
-    type: "INCREMENT",
-    value: value,
-  };
-};
-
-// Reducer for count state
-const countReducer = (state = { count: 0 }, action) => {
-  console.log("countReducer");
-  switch (action.type) {
-    case "INCREMENT":
-      return {
-        count: state.count + action.value,
-      };
-    default:
-      return state;
-  }
-};
-
-// Combine the reducers
-const rootReducer = combineReducers({
-  speak: speakReducer,
-  count: countReducer,
+const incrementActionCreator = (value) => ({
+  type: "INCREMENT",
+  value,
 });
 
-// Create the store with the combined reducer
-const store = legacy_createStore(rootReducer);
+const countReducer = (state = { count: 0 }, action) => {
+  switch (action.type) {
+    case "INCREMENT":
+      return { count: state.count + action.value };
+    default:
+      return state;
+  }
+};
+
+// Function to create root reducer dynamically
+const createRootReducer = (asyncReducers = {}) =>
+  combineReducers({
+    speak: speakReducer,
+    count: countReducer,
+    ...asyncReducers,
+  });
+
+// Store enhancer for dynamic reducer injection
+const dynamicReducers = {};
+const store = legacy_createStore(
+  createRootReducer(),
+  applyMiddleware(loggerMiddleware, thunk)
+);
+
+// Function to inject reducers dynamically
+store.injectReducer = (key, asyncReducer) => {
+  dynamicReducers[key] = asyncReducer;
+  store.replaceReducer(createRootReducer(dynamicReducers));
+};
+
+// Sample dynamic reducer
+const dynamicReducer = (state = { dynamicValue: 0 }, action) => {
+  switch (action.type) {
+    case "DYNAMIC_ACTION":
+      return { dynamicValue: state.dynamicValue + 1 };
+    default:
+      return state;
+  }
+};
 
 // Subscribe to store changes
 store.subscribe(() => {
-  // console.log("store changed");
-  console.log(store.getState());
+  console.log("Updated Store State:", store.getState());
 });
 
 // Dispatch actions for speak
@@ -101,8 +120,11 @@ store.dispatch(speakActionCreator("Robin"));
 
 // Dispatch actions for count
 store.dispatch(incrementActionCreator(1));
-// store.dispatch(incrementActionCreator(5));
 
+// Dynamically inject a reducer and dispatch its action
+store.injectReducer("dynamic", dynamicReducer);
+store.dispatch({ type: "DYNAMIC_ACTION" });
+
+// DOM Interactivity
 let header = document.querySelector("h1");
-let header2 = document.querySelector("h2");
 header.addEventListener("click", () => console.log("header clicked!!!"));
